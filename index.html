@@ -1,0 +1,1036 @@
+<!DOCTYPE html>
+<html lang="fa" dir="rtl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <title>برج‌سازی</title>
+
+  <!-- فونت فارسی استعداد (Estedad) با وزن‌های 500 و 900 -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Estedad:wght@500;900&display=swap" rel="stylesheet" />
+
+  <!-- کتابخانه رسمی Telegram Web App -->
+  <script src="https://telegram.org/js/telegram-web-app.js"></script>
+
+  <style>
+    :root {
+      --bg-card: rgba(15, 18, 30, 0.84);
+      --border-soft: rgba(255, 255, 255, 0.14);
+      --text-main: #f8fafc;
+      --text-muted: #cbd5e1;
+      --accent: #f59e0b;
+      --accent-dark: #d97706;
+      --me-bg: rgba(245, 158, 11, 0.22);
+      --me-border: rgba(245, 158, 11, 0.65);
+    }
+
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+      user-select: none;
+      -webkit-user-select: none;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      position: fixed;
+      inset: 0;
+      overflow: hidden;
+      background-color: #0b1021;
+      color: var(--text-main);
+      font-family: 'Estedad', Tahoma, sans-serif;
+      font-weight: 500;
+      touch-action: manipulation;
+    }
+
+    #game-wrap {
+      position: relative;
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+    }
+
+    canvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+    }
+
+    /* بخش امتیاز در بالای صفحه */
+    #hud {
+      position: absolute;
+      top: 0;
+      left: 0;
+      right: 0;
+      padding-top: calc(env(safe-area-inset-top, 0px) + 14px);
+      padding-inline: 16px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      pointer-events: none;
+      z-index: 10;
+    }
+
+    #score {
+      font-size: 3.4rem;
+      font-weight: 900;
+      line-height: 1;
+      letter-spacing: -1px;
+      color: #ffffff;
+      text-shadow: 0 4px 18px rgba(0, 0, 0, 0.55);
+      transition: transform 110ms ease-out;
+    }
+
+    #score.bump {
+      transform: scale(1.16);
+    }
+
+    #combo-label {
+      margin-top: 6px;
+      font-size: 1rem;
+      font-weight: 900;
+      color: #fef08a;
+      text-shadow: 0 2px 10px rgba(0, 0, 0, 0.7);
+      opacity: 0;
+      transform: translateY(6px);
+      transition: opacity 180ms ease, transform 180ms ease;
+    }
+
+    #combo-label.show {
+      opacity: 1;
+      transform: translateY(0);
+    }
+
+    #practice-badge {
+      position: absolute;
+      top: calc(env(safe-area-inset-top, 0px) + 12px);
+      right: 14px;
+      background: rgba(15, 18, 30, 0.72);
+      border: 1px solid rgba(255, 255, 255, 0.16);
+      color: #fde68a;
+      font-size: 0.72rem;
+      font-weight: 500;
+      padding: 4px 10px;
+      border-radius: 999px;
+      backdrop-filter: blur(8px);
+      z-index: 11;
+      display: none;
+      pointer-events: none;
+    }
+
+    /* صفحه شروع و پایان بازی */
+    .overlay {
+      position: absolute;
+      inset: 0;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding: calc(env(safe-area-inset-top, 0px) + 20px) 18px calc(env(safe-area-inset-bottom, 0px) + 22px);
+      z-index: 20;
+      pointer-events: none;
+    }
+
+    .overlay.active {
+      pointer-events: auto;
+    }
+
+    .start-panel {
+      margin-top: 22vh;
+      text-align: center;
+    }
+
+    .game-title {
+      font-size: 2.3rem;
+      font-weight: 900;
+      margin: 0 0 8px;
+      text-shadow: 0 4px 20px rgba(0, 0, 0, 0.6);
+    }
+
+    .game-hint {
+      font-size: 0.95rem;
+      color: rgba(248, 250, 252, 0.88);
+      margin: 0 0 22px;
+      text-shadow: 0 2px 10px rgba(0, 0, 0, 0.6);
+    }
+
+    .btn-primary {
+      appearance: none;
+      border: none;
+      background: linear-gradient(180deg, #fbbf24 0%, #f59e0b 100%);
+      color: #111827;
+      font-family: inherit;
+      font-size: 1.05rem;
+      font-weight: 900;
+      padding: 13px 34px;
+      border-radius: 14px;
+      cursor: pointer;
+      box-shadow: 0 6px 0 #b45309, 0 12px 24px rgba(0, 0, 0, 0.35);
+      transition: transform 90ms ease, box-shadow 90ms ease;
+    }
+
+    .btn-primary:active {
+      transform: translateY(3px);
+      box-shadow: 0 3px 0 #b45309, 0 6px 14px rgba(0, 0, 0, 0.35);
+    }
+
+    /* کارت پایان بازی و جدول برترین‌ها */
+    #gameover-overlay {
+      background: rgba(8, 11, 20, 0.56);
+      backdrop-filter: blur(6px);
+      display: none;
+    }
+
+    #gameover-overlay.active {
+      display: flex;
+    }
+
+    .card {
+      width: 100%;
+      max-width: 348px;
+      background: var(--bg-card);
+      border: 1px solid var(--border-soft);
+      border-radius: 20px;
+      padding: 18px 16px 16px;
+      box-shadow: 0 20px 48px rgba(0, 0, 0, 0.55);
+      display: flex;
+      flex-direction: column;
+      max-height: 82%;
+    }
+
+    .card-header {
+      text-align: center;
+      margin-bottom: 12px;
+    }
+
+    .card-title {
+      font-size: 1.15rem;
+      font-weight: 900;
+      color: var(--text-muted);
+      margin: 0;
+    }
+
+    .final-score {
+      font-size: 2.8rem;
+      font-weight: 900;
+      color: #ffffff;
+      line-height: 1.15;
+      margin: 2px 0 4px;
+    }
+
+    .status-msg {
+      font-size: 0.8rem;
+      color: #fcd34d;
+      min-height: 1.2em;
+      margin: 0;
+    }
+
+    .status-msg.error {
+      color: #fca5a5;
+    }
+
+    .board-wrap {
+      margin-top: 8px;
+      border-top: 1px solid rgba(255, 255, 255, 0.1);
+      padding-top: 10px;
+      overflow-y: auto;
+      -webkit-overflow-scrolling: touch;
+      flex: 1;
+    }
+
+    .board-title {
+      font-size: 0.88rem;
+      font-weight: 900;
+      color: var(--text-muted);
+      margin: 0 0 8px;
+      text-align: right;
+    }
+
+    .board-list {
+      list-style: none;
+      margin: 0;
+      padding: 0;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+
+    .board-item {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      padding: 7px 10px;
+      border-radius: 10px;
+      background: rgba(255, 255, 255, 0.05);
+      border: 1px solid transparent;
+      font-size: 0.88rem;
+    }
+
+    .board-item.me {
+      background: var(--me-bg);
+      border-color: var(--me-border);
+      font-weight: 900;
+    }
+
+    .board-rank {
+      min-width: 24px;
+      text-align: center;
+      color: var(--accent);
+      font-weight: 900;
+    }
+
+    .board-name {
+      flex: 1;
+      text-align: right;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      color: #f8fafc;
+    }
+
+    .board-score {
+      font-weight: 900;
+      color: #fde68a;
+      direction: ltr;
+    }
+
+    .board-empty {
+      text-align: center;
+      color: var(--text-muted);
+      font-size: 0.84rem;
+      padding: 14px 0;
+    }
+
+    .card-actions {
+      margin-top: 14px;
+      display: flex;
+      justify-content: center;
+    }
+
+    .card-actions .btn-primary {
+      width: 100%;
+    }
+  </style>
+</head>
+<body>
+  <div id="game-wrap">
+    <canvas id="canvas"></canvas>
+
+    <div id="practice-badge">حالت تمرینی</div>
+
+    <div id="hud">
+      <div id="score">۰</div>
+      <div id="combo-label">دقیق! ×۱</div>
+    </div>
+
+    <!-- صفحه شروع -->
+    <div id="start-overlay" class="overlay active">
+      <div class="start-panel">
+        <h1 class="game-title">برج‌سازی</h1>
+        <p class="game-hint">برای رها کردن بلوک، صفحه را لمس کن</p>
+        <button id="start-btn" class="btn-primary" type="button">شروع بازی</button>
+      </div>
+    </div>
+
+    <!-- صفحه پایان بازی و جدول برترین‌ها -->
+    <div id="gameover-overlay" class="overlay">
+      <div class="card">
+        <div class="card-header">
+          <p class="card-title">پایان بازی</p>
+          <div id="final-score" class="final-score">۰</div>
+          <p id="status-msg" class="status-msg"></p>
+        </div>
+
+        <div class="board-wrap">
+          <p class="board-title">برترین‌های امروز</p>
+          <ul id="board-list" class="board-list">
+            <li class="board-empty">در حال بررسی...</li>
+          </ul>
+        </div>
+
+        <div class="card-actions">
+          <button id="retry-btn" class="btn-primary" type="button">بازی دوباره</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    (function () {
+      'use strict';
+
+      // آدرس وب‌اپ Google Apps Script را اینجا قرار دهید
+      const API_URL = 'https://script.google.com/macros/s/AKfycbyHkg6fD3tE6P5Ec_p0MmV9gEFZ9ApXU-hY5UFcYzE0XmX5dwad0NeUPttHpPwRKsB5/exec';
+
+      // یکپارچگی با Telegram Web App
+      const tg = window.Telegram && window.Telegram.WebApp ? window.Telegram.WebApp : null;
+      if (tg) {
+        try {
+          tg.ready();
+          tg.expand();
+        } catch (e) {
+          // خطای احتمالی در محیط خارج از تلگرام
+        }
+      }
+
+      const initData = tg && typeof tg.initData === 'string' ? tg.initData.trim() : '';
+      const isPracticeMode = !initData || !API_URL.trim();
+
+      // ابزار تبدیل اعداد انگلیسی به فارسی
+      const faDigits = ['۰', '۱', '۲', '۳', '۴', '۵', '۶', '۷', '۸', '۹'];
+      function toFa(num) {
+        return String(num).replace(/\d/g, (d) => faDigits[Number(d)]);
+      }
+
+      // بازخورد لامسی تلگرام
+      function haptic(type) {
+        if (!tg || !tg.HapticFeedback) return;
+        try {
+          if (type === 'error') {
+            tg.HapticFeedback.notificationOccurred('error');
+          } else {
+            tg.HapticFeedback.impactOccurred(type);
+          }
+        } catch (e) {}
+      }
+
+      // المان‌های رابط کاربری
+      const canvas = document.getElementById('canvas');
+      const ctx = canvas.getContext('2d');
+      const scoreEl = document.getElementById('score');
+      const comboEl = document.getElementById('combo-label');
+      const practiceBadge = document.getElementById('practice-badge');
+      const startOverlay = document.getElementById('start-overlay');
+      const gameoverOverlay = document.getElementById('gameover-overlay');
+      const startBtn = document.getElementById('start-btn');
+      const retryBtn = document.getElementById('retry-btn');
+      const finalScoreEl = document.getElementById('final-score');
+      const statusMsgEl = document.getElementById('status-msg');
+      const boardListEl = document.getElementById('board-list');
+
+      if (isPracticeMode) {
+        practiceBadge.style.display = 'inline-block';
+      }
+
+      // ثابت‌های منطقی بازی
+      const LOGIC_W = 360;
+      const BLOCK_H = 30;
+      const BASE_WIDTH = 148;
+      const BASE_HEIGHT = 120;
+      const PERFECT_TOL = 5;
+      const GRAVITY = 0.52;
+      const MAX_SCORE = 2000;
+
+      // وضعیت بازی
+      let viewW = 360;
+      let viewH = 640;
+      let scale = 1;
+      let state = 'menu'; // menu | playing | ending | gameover
+      let blocks = [];
+      let debris = [];
+      let endPiece = null;
+      let activeBlock = null;
+      let score = 0;
+      let combo = 0;
+      let cameraY = 0;
+      let targetCameraY = 0;
+      let flashAlpha = 0;
+      let comboTimer = 0;
+      let lastTime = 0;
+      let dpr = 1;
+
+      // داده‌های ثابت برای آسمان و شهر پس‌زمینه (پارالکس)
+      const stars = Array.from({ length: 46 }, (_, i) => ({
+        x: ((i * 73) % 100) / 100,
+        y: ((i * 41) % 62) / 100,
+        r: (i % 3 === 0 ? 1.8 : 1.1)
+      }));
+
+      function buildCityLayer(count, minH, maxH, seed) {
+        const items = [];
+        let x = 0;
+        let i = 0;
+        while (x < 1.2) {
+          const hash = Math.sin((i + 1) * 12.9898 + seed * 78.233) * 43758.5453;
+          const rand = hash - Math.floor(hash);
+          const w = 0.055 + rand * 0.075;
+          const h = minH + ((rand * 3.1) % 1) * (maxH - minH);
+          items.push({ x, w, h });
+          x += w * 0.92;
+          i++;
+        }
+        return items;
+      }
+
+      const cityFar = buildCityLayer(18, 0.14, 0.30, 1);
+      const cityNear = buildCityLayer(14, 0.09, 0.22, 2);
+
+      // تغییر اندازه واکنش‌گرا با نسبت تصویر دقیق
+      function resize() {
+        const rect = canvas.parentElement.getBoundingClientRect();
+        viewW = Math.max(1, rect.width);
+        viewH = Math.max(1, rect.height);
+        dpr = Math.min(window.devicePixelRatio || 1, 2);
+
+        canvas.width = Math.round(viewW * dpr);
+        canvas.height = Math.round(viewH * dpr);
+        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+
+        scale = viewW / LOGIC_W;
+      }
+
+      window.addEventListener('resize', resize);
+      resize();
+
+      // رنگ هر طبقه بر اساس HSL
+      function getFloorColors(index) {
+        const hue = (24 + index * 11) % 360;
+        const sat = 68;
+        const lightTop = 62;
+        const lightFront = 46;
+        const lightSide = 30;
+        return {
+          top: `hsl(${hue}, ${sat}%, ${lightTop}%)`,
+          front: `hsl(${hue}, ${sat}%, ${lightFront}%)`,
+          side: `hsl(${hue}, ${sat}%, ${lightSide}%)`,
+          win: `hsla(${(hue + 25) % 360}, 95%, 86%, 0.72)`
+        };
+      }
+
+      // ساخت بلوک جدید در حال حرکت
+      function spawnActiveBlock() {
+        const prev = blocks[blocks.length - 1];
+        const floorIndex = blocks.length;
+        const speed = Math.min(4.6, 2.05 + floorIndex * 0.075);
+        const startLeft = floorIndex % 2 === 1;
+
+        activeBlock = {
+          x: startLeft ? -prev.w * 0.5 : LOGIC_W - prev.w * 0.5,
+          y: floorIndex * BLOCK_H,
+          w: prev.w,
+          dir: startLeft ? 1 : -1,
+          speed,
+          colorIndex: floorIndex
+        };
+      }
+
+      function updateScoreUI(bump) {
+        scoreEl.textContent = toFa(score);
+        if (bump) {
+          scoreEl.classList.remove('bump');
+          void scoreEl.offsetWidth;
+          scoreEl.classList.add('bump');
+          setTimeout(() => scoreEl.classList.remove('bump'), 120);
+        }
+      }
+
+      function showComboText(count) {
+        comboEl.textContent = `دقیق! ×${toFa(count)}`;
+        comboEl.classList.add('show');
+        comboTimer = 1.05;
+      }
+
+      function resetGame() {
+        score = 0;
+        combo = 0;
+        debris = [];
+        endPiece = null;
+        flashAlpha = 0;
+        comboTimer = 0;
+        comboEl.classList.remove('show');
+        cameraY = 0;
+        targetCameraY = 0;
+
+        // سکوی ثابت اولیه
+        blocks = [
+          {
+            x: (LOGIC_W - BASE_WIDTH) / 2,
+            y: 0,
+            w: BASE_WIDTH,
+            colorIndex: 0,
+            isBase: true
+          }
+        ];
+
+        spawnActiveBlock();
+        updateScoreUI(false);
+      }
+
+      function startGame() {
+        resetGame();
+        state = 'playing';
+        startOverlay.style.display = 'none';
+        startOverlay.classList.remove('active');
+        gameoverOverlay.classList.remove('active');
+      }
+
+      function startFall(piece, vx, rotation = 0, isFinal = false) {
+        const fallingPiece = {
+          ...piece,
+          vx,
+          vy: 65,
+          rot: rotation,
+          spin: vx * 0.0018,
+          isFinal
+        };
+        debris.push(fallingPiece);
+        return fallingPiece;
+      }
+
+      function dropBlock() {
+        if (state !== 'playing' || !activeBlock) return;
+
+        const prev = blocks[blocks.length - 1];
+        const curr = activeBlock;
+        const left = Math.max(curr.x, prev.x);
+        const right = Math.min(curr.x + curr.w, prev.x + prev.w);
+        const overlap = right - left;
+        const centerOffset = (curr.x + curr.w / 2) - (prev.x + prev.w / 2);
+        const absDiff = Math.abs(curr.x - prev.x);
+
+        if (absDiff <= PERFECT_TOL) {
+          // فرود دقیق: هیچ تکه‌ای جدا نمی‌شود
+          combo += 1;
+          let placedX = prev.x;
+          let placedW = prev.w;
+
+          // کمک ترکیبی: بازگشت تدریجی عرض بلوک پس از ۳ دقیقِ پیاپی
+          if (combo >= 3 && placedW < BASE_WIDTH) {
+            const gain = Math.min(8, BASE_WIDTH - placedW);
+            placedW += gain;
+            placedX -= gain / 2;
+            placedX = Math.max(8, Math.min(LOGIC_W - placedW - 8, placedX));
+          }
+
+          blocks.push({
+            x: placedX,
+            y: curr.y,
+            w: placedW,
+            colorIndex: curr.colorIndex,
+            isBase: false
+          });
+
+          const bonus = Math.min(combo, 6);
+          score = Math.min(MAX_SCORE, score + 1 + bonus);
+          flashAlpha = 0.72;
+          showComboText(combo);
+          updateScoreUI(true);
+          haptic('medium');
+        } else if (overlap <= 0) {
+          // کاملاً بیرون افتاد -> کل بلوک سقوط کند و پایان بازی پس از خروج از صفحه اجرا شود
+          activeBlock = null;
+          endPiece = startFall(
+            { x: curr.x, y: curr.y, w: curr.w, colorIndex: curr.colorIndex },
+            centerOffset < 0 ? -115 : 115,
+            centerOffset * 0.003,
+            true
+          );
+          state = 'ending';
+          haptic('error');
+          updateScoreUI(false);
+          return;
+        } else {
+          // برش بخش اضافی در جهت بیرون‌زدگی
+          combo = 0;
+          const isLeft = curr.x < prev.x;
+
+          if (isLeft) {
+            const cutW = Math.max(0, prev.x - curr.x);
+            if (cutW > 0.4) {
+              startFall(
+                { x: curr.x, y: curr.y, w: cutW, colorIndex: curr.colorIndex },
+                -110,
+                -0.06
+              );
+            }
+          } else {
+            const cutX = prev.x + prev.w;
+            const cutW = Math.max(0, curr.x + curr.w - cutX);
+            if (cutW > 0.4) {
+              startFall(
+                { x: cutX, y: curr.y, w: cutW, colorIndex: curr.colorIndex },
+                110,
+                0.06
+              );
+            }
+          }
+
+          blocks.push({
+            x: left,
+            y: curr.y,
+            w: overlap,
+            colorIndex: curr.colorIndex,
+            isBase: false
+          });
+
+          score = Math.min(MAX_SCORE, score + 1);
+          updateScoreUI(true);
+          haptic('light');
+        }
+
+        // بالا بردن دوربین نرم
+        if (blocks.length > 5) {
+          targetCameraY = (blocks.length - 5) * BLOCK_H;
+        }
+
+        spawnActiveBlock();
+      }
+
+      // مدیریت پایان بازی و ارسال امتیاز
+      function endGame() {
+        state = 'gameover';
+        finalScoreEl.textContent = toFa(score);
+        statusMsgEl.className = 'status-msg';
+        gameoverOverlay.classList.add('active');
+
+        if (isPracticeMode) {
+          statusMsgEl.textContent = 'حالت تمرینی: امتیاز ثبت نشد.';
+          renderLeaderboard([]);
+          return;
+        }
+
+        if (score < 1) {
+          statusMsgEl.textContent = 'برای ثبت امتیاز حداقل یک طبقه بساز.';
+          renderLeaderboard([]);
+          return;
+        }
+
+        submitScore(score);
+      }
+
+      function renderLeaderboard(rows) {
+        boardListEl.innerHTML = '';
+        if (!Array.isArray(rows) || rows.length === 0) {
+          const empty = document.createElement('li');
+          empty.className = 'board-empty';
+          empty.textContent = isPracticeMode ? 'برای جدول زنده از داخل تلگرام باز کن.' : 'هنوز امتیازی برای امروز ثبت نشده.';
+          boardListEl.appendChild(empty);
+          return;
+        }
+
+        rows.forEach((item, idx) => {
+          const li = document.createElement('li');
+          li.className = 'board-item' + (item && item.me ? ' me' : '');
+
+          const rankSpan = document.createElement('span');
+          rankSpan.className = 'board-rank';
+          rankSpan.textContent = toFa(idx + 1);
+
+          const nameSpan = document.createElement('span');
+          nameSpan.className = 'board-name';
+          nameSpan.textContent = item && item.name ? String(item.name) : 'کاربر';
+
+          const scoreSpan = document.createElement('span');
+          scoreSpan.className = 'board-score';
+          scoreSpan.textContent = toFa(Number(item && item.score ? item.score : 0));
+
+          li.appendChild(rankSpan);
+          li.appendChild(nameSpan);
+          li.appendChild(scoreSpan);
+          boardListEl.appendChild(li);
+        });
+      }
+
+      async function submitScore(finalScore) {
+        statusMsgEl.textContent = 'در حال ثبت امتیاز...';
+        boardListEl.innerHTML = '';
+        const loading = document.createElement('li');
+        loading.className = 'board-empty';
+        loading.textContent = 'در حال دریافت جدول...';
+        boardListEl.appendChild(loading);
+
+        try {
+          const res = await fetch(API_URL, {
+            method: 'POST',
+            headers: {
+              'Content-Type': 'text/plain;charset=utf-8'
+            },
+            body: JSON.stringify({
+              initData,
+              score: Math.floor(finalScore)
+            })
+          });
+
+          if (!res.ok) {
+            throw new Error('HTTP ' + res.status);
+          }
+
+          const data = await res.json();
+          if (!data || !data.ok) {
+            throw new Error(data && data.error ? data.error : 'درخواست رد شد');
+          }
+
+          statusMsgEl.textContent = 'امتیاز ثبت شد!';
+          renderLeaderboard(data.top || []);
+        } catch (err) {
+          statusMsgEl.className = 'status-msg error';
+          statusMsgEl.textContent = 'خطا در اتصال به سرور. امتیاز ثبت نشد.';
+          boardListEl.innerHTML = '';
+          const li = document.createElement('li');
+          li.className = 'board-empty';
+          li.textContent = 'جدول برترین‌ها در دسترس نیست.';
+          boardListEl.appendChild(li);
+        }
+      }
+
+      // میان‌یابی رنگ برای تغییر آسمان از غروب به شب
+      function lerp(a, b, t) {
+        return a + (b - a) * t;
+      }
+
+      function lerpRGB(c1, c2, t) {
+        const r = Math.round(lerp(c1[0], c2[0], t));
+        const g = Math.round(lerp(c1[1], c2[1], t));
+        const b = Math.round(lerp(c1[2], c2[2], t));
+        return `rgb(${r}, ${g}, ${b})`;
+      }
+
+      function drawBackground() {
+        // پیشرفت تغییر آسمان از غروب (۰) به شب عمیق (۱)
+        const progress = Math.min(1, cameraY / (BLOCK_H * 38));
+
+        const topSunset = [58, 36, 86];
+        const midSunset = [164, 72, 92];
+        const botSunset = [232, 134, 88];
+
+        const topNight = [6, 10, 24];
+        const midNight = [14, 22, 48];
+        const botNight = [28, 36, 68];
+
+        const grad = ctx.createLinearGradient(0, 0, 0, viewH);
+        grad.addColorStop(0, lerpRGB(topSunset, topNight, progress));
+        grad.addColorStop(0.58, lerpRGB(midSunset, midNight, progress));
+        grad.addColorStop(1, lerpRGB(botSunset, botNight, progress));
+        ctx.fillStyle = grad;
+        ctx.fillRect(0, 0, viewW, viewH);
+
+        // ستاره‌ها با ظاهر شدن تدریجی در شب
+        if (progress > 0.15) {
+          const starAlpha = Math.min(0.85, (progress - 0.15) * 1.15);
+          ctx.fillStyle = `rgba(255, 255, 255, ${starAlpha})`;
+          for (let i = 0; i < stars.length; i++) {
+            const s = stars[i];
+            ctx.beginPath();
+            ctx.arc(s.x * viewW, s.y * viewH, s.r, 0, Math.PI * 2);
+            ctx.fill();
+          }
+        }
+
+        // شهر پس‌زمینه پارالکس - لایه دور
+        const farShift = Math.min(viewH * 0.45, cameraY * scale * 0.12);
+        ctx.fillStyle = `rgba(18, 16, 38, ${0.42 + progress * 0.25})`;
+        for (let i = 0; i < cityFar.length; i++) {
+          const b = cityFar[i];
+          const bh = b.h * viewH;
+          ctx.fillRect(b.x * viewW, viewH - bh + farShift, b.w * viewW + 1, bh);
+        }
+
+        // شهر پس‌زمینه پارالکس - لایه نزدیک
+        const nearShift = Math.min(viewH * 0.55, cameraY * scale * 0.26);
+        ctx.fillStyle = `rgba(10, 12, 26, ${0.65 + progress * 0.2})`;
+        for (let i = 0; i < cityNear.length; i++) {
+          const b = cityNear[i];
+          const bh = b.h * viewH;
+          ctx.fillRect(b.x * viewW, viewH - bh + nearShift, b.w * viewW + 1, bh);
+        }
+      }
+
+      // رسم یک بلوک با حس ساختمان (لایه روشن بالا، سایه کناری و پنجره‌ها)
+      function drawBlock(b, isBase) {
+        const px = b.x * scale;
+        const pw = b.w * scale;
+        const ph = (isBase ? BASE_HEIGHT : BLOCK_H) * scale;
+        const floorBottomY = viewH - Math.round(viewH * 0.16) + cameraY * scale;
+        const py = floorBottomY - b.y * scale - (isBase ? 0 : ph);
+
+        if (py > viewH + 140 || py + ph < -140) return;
+
+        const colors = isBase
+          ? { top: '#475569', front: '#1e293b', side: '#0f172a', win: 'rgba(253, 224, 71, 0.35)' }
+          : getFloorColors(b.colorIndex);
+
+        const bevelTop = Math.max(4, Math.min(8, ph * 0.22));
+        const sideW = Math.max(6, Math.min(14, pw * 0.08));
+
+        // بدنه اصلی
+        ctx.fillStyle = colors.front;
+        ctx.fillRect(px, py, pw, ph);
+
+        // سایه کناری سمت چپ
+        ctx.fillStyle = colors.side;
+        ctx.fillRect(px, py, sideW, ph);
+
+        // لایه روشن بالا
+        ctx.fillStyle = colors.top;
+        ctx.fillRect(px, py, pw, bevelTop);
+
+        // خط جداکننده ظریف پایین هر طبقه
+        ctx.fillStyle = 'rgba(0, 0, 0, 0.22)';
+        ctx.fillRect(px, py + ph - 1.5, pw, 1.5);
+
+        // پنجره‌های کوچک ساختمان
+        const winAreaX = px + sideW + 6 * scale;
+        const winAreaW = pw - sideW - 12 * scale;
+        if (winAreaW > 10) {
+          const winW = 5 * scale;
+          const winH = isBase ? 8 * scale : 6 * scale;
+          const gapX = 9 * scale;
+          const cols = Math.floor(winAreaW / (winW + gapX));
+          const rowCount = isBase ? 3 : 1;
+
+          ctx.fillStyle = colors.win;
+          for (let r = 0; r < rowCount; r++) {
+            const wy = py + bevelTop + 5 * scale + r * (winH + 10 * scale);
+            if (wy + winH > py + ph - 4) break;
+            for (let c = 0; c < cols; c++) {
+              const wx = winAreaX + c * (winW + gapX);
+              ctx.fillRect(wx, wy, winW, winH);
+            }
+          }
+        }
+      }
+
+      function drawDebris() {
+        const floorBottomY = viewH - Math.round(viewH * 0.16) + cameraY * scale;
+        for (let i = 0; i < debris.length; i++) {
+          const d = debris[i];
+          const px = d.x * scale;
+          const pw = d.w * scale;
+          const ph = BLOCK_H * scale;
+          const py = floorBottomY - d.y * scale - ph;
+
+          ctx.save();
+          ctx.translate(px + pw / 2, py + ph / 2);
+          ctx.rotate(d.rot);
+          ctx.translate(-(px + pw / 2), -(py + ph / 2));
+          drawBlock(d, false);
+          ctx.restore();
+        }
+      }
+
+      function update(dt) {
+        // نرم‌حرکتی دوربین
+        cameraY += (targetCameraY - cameraY) * Math.min(1, dt * 6.5);
+
+        // محو شدن فلش سفید دقیق‌زدن
+        if (flashAlpha > 0) {
+          flashAlpha = Math.max(0, flashAlpha - dt * 3.4);
+        }
+
+        // محو شدن متن دقیق
+        if (comboTimer > 0) {
+          comboTimer -= dt;
+          if (comboTimer <= 0) {
+            comboEl.classList.remove('show');
+          }
+        }
+
+        // حرکت بلوک فعال
+        if (state === 'playing' && activeBlock) {
+          activeBlock.x += activeBlock.dir * activeBlock.speed * (dt * 60);
+          const minX = -activeBlock.w * 0.45;
+          const maxX = LOGIC_W - activeBlock.w * 0.55;
+          if (activeBlock.x <= minX) {
+            activeBlock.x = minX;
+            activeBlock.dir = 1;
+          } else if (activeBlock.x >= maxX) {
+            activeBlock.x = maxX;
+            activeBlock.dir = -1;
+          }
+        }
+
+        // فیزیک سقوط بلوک‌های جداشده و بلوک پایانی
+        const floorBottomY = viewH - Math.round(viewH * 0.16) + cameraY * scale;
+        for (let i = debris.length - 1; i >= 0; i--) {
+          const piece = debris[i];
+          piece.x += piece.vx * dt;
+          piece.vy -= 1000 * dt;
+          piece.y += piece.vy * dt;
+          piece.rot += piece.spin * 900 * dt;
+
+          const ph = BLOCK_H * scale;
+          const screenY = floorBottomY - piece.y * scale - ph;
+          if (screenY > viewH + ph + 30) {
+            const wasFinalPiece = piece === endPiece;
+            debris.splice(i, 1);
+
+            if (wasFinalPiece && state === 'ending') {
+              endPiece = null;
+              endGame();
+            }
+          }
+        }
+      }
+
+      function render() {
+        drawBackground();
+
+        for (let i = 0; i < blocks.length; i++) {
+          drawBlock(blocks[i], blocks[i].isBase);
+        }
+
+        if (activeBlock) {
+          drawBlock(activeBlock, false);
+        }
+
+        drawDebris();
+
+        // فلش سفید کوتاه روی دقیق‌زدن
+        if (flashAlpha > 0.01) {
+          ctx.fillStyle = `rgba(255, 255, 255, ${flashAlpha})`;
+          ctx.fillRect(0, 0, viewW, viewH);
+        }
+      }
+
+      function loop(timestamp) {
+        if (!lastTime) lastTime = timestamp;
+        const dt = Math.min(0.05, (timestamp - lastTime) / 1000);
+        lastTime = timestamp;
+
+        update(dt);
+        render();
+        requestAnimationFrame(loop);
+      }
+
+      // کنترل لمسی و ماوس
+      canvas.addEventListener('pointerdown', (e) => {
+        e.preventDefault();
+        if (state === 'playing') {
+          dropBlock();
+        }
+      });
+
+      // کنترل دسکتاپ با Space
+      window.addEventListener('keydown', (e) => {
+        if (e.code === 'Space') {
+          e.preventDefault();
+          if (state === 'playing') {
+            dropBlock();
+          } else if (state === 'menu') {
+            startGame();
+          } else if (state === 'gameover') {
+            startGame();
+          }
+        }
+      });
+
+      startBtn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        startGame();
+      });
+
+      retryBtn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        startGame();
+      });
+
+      // آماده‌سازی نمایش اولیه برج
+      resetGame();
+      requestAnimationFrame(loop);
+    })();
+  </script>
+</body>
+</html>
