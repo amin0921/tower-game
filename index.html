@@ -379,6 +379,15 @@
       const initData = tg && typeof tg.initData === 'string' ? tg.initData.trim() : '';
       const isPracticeMode = !initData || !API_URL.trim();
 
+      // دریافت نام به‌روز کاربر فعلی از تلگرام برای نمایش فوری در ردیف خودش
+      function getCurrentUserName() {
+        const u = tg && tg.initDataUnsafe ? tg.initDataUnsafe.user : null;
+        if (!u) return '';
+        const first = u.first_name ? String(u.first_name).trim() : '';
+        const last = u.last_name ? String(u.last_name).trim() : '';
+        return (first + ' ' + last).trim();
+      }
+
       // ابزار تبدیل اعداد انگلیسی به فارسی
       const faDigits = ['۰', '۱', '۲', '۳', '۴', '۵', '۶', '۷', '۸', '۹'];
       function toFa(num) {
@@ -721,7 +730,8 @@
 
           const nameSpan = document.createElement('span');
           nameSpan.className = 'board-name';
-          nameSpan.textContent = item && item.name ? String(item.name) : 'کاربر';
+          const liveName = item && item.me ? getCurrentUserName() : '';
+          nameSpan.textContent = liveName || (item && item.name ? String(item.name) : 'کاربر');
 
           const scoreSpan = document.createElement('span');
           scoreSpan.className = 'board-score';
